@@ -23,9 +23,10 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.types import Tensor
 
+from .helpers import set_default, exists
+
 
 __all__ = [
-    'exists',
     'Downsample',
     'Upsample',
     'modulate',
@@ -49,10 +50,6 @@ __all__ = [
     'LinearSelfAttention',  # inserted for doc, not necessarily used
 ]
 
-
-def exists(value: Any) -> bool:
-    """Checks input `value` existence."""
-    return value is not None
 
 def Downsample(
     in_chs: int,
@@ -202,7 +199,7 @@ class ResnetBlock(nn.Module):
         self.res_conv = nn.Conv2d(dim, dim_out, 1) if dim != dim_out else nn.Identity()
 
         # AdaGN- or AdaLN-Zero (training stability)
-        time_emb_dim, classes_emb_dim = map(lambda x: x or 0, (time_emb_dim, classes_emb_dim))
+        time_emb_dim, classes_emb_dim = map(lambda x: set_default(x, 0), (time_emb_dim, classes_emb_dim))
         self.proj = (
             project_adaptive_params(
                 nn.SiLU(),
@@ -262,7 +259,7 @@ class ConvNextBlock(nn.Module):
         self.res_conv = nn.Conv2d(dim, dim_out, 1) if dim != dim_out else nn.Identity()
 
         # AdaGN- or AdaLN-Zero (training stability)
-        time_emb_dim, classes_emb_dim = map(lambda x: x or 0, (time_emb_dim, classes_emb_dim))
+        time_emb_dim, classes_emb_dim = map(lambda x: set_default(x, 0), (time_emb_dim, classes_emb_dim))
         self.proj = (
             project_adaptive_params(
                 nn.GELU(),

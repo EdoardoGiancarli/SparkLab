@@ -27,27 +27,20 @@ from wandb import Run
 import spark as pk
 
 from .camera import CodedMaskCamera
-from .modules import exists
+from .helpers import exists, set_default, execute_every
 from .sampling import Sampler
 
 
 __all__ = [
-    'set_default',
     'TrainParams',
     'TrainResults',
     'ModelCompiler',
     'CheckPointManager',
-    'execute_every',
     'log_with_wandb',
     'config_training',
     'mask_sdd_zero_response_area',
     'train_model',
 ]
-
-
-def set_default(val: Any, default: Any) -> Any:
-    """Sets default value for input `val` in case it doesn't exist."""
-    return val if exists(val) else default
 
 
 class TrainParams(NamedTuple):
@@ -220,13 +213,6 @@ class CheckPointManager:
             return True, f'Possible model overfitting detected.'
 
         return False, None
-
-
-def execute_every(epoch: int, step: Optional[int]) -> bool:
-    """Returns boole flag for `epoch` reaching given `step`."""
-    if exists(step):
-        return epoch % step == 0
-    return False
 
 
 def log_with_wandb(logger: Run, data: dict[str, Any], epoch: int) -> None:

@@ -20,14 +20,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.types import Tensor
 
-from .modules import exists
+from .helpers import exists, extract
 
 
 __all__ = [
     'DiffusionRegistry',
     'get_diff_registry',
     'convert_model_output',     # NOTE: not implemented
-    'extract',
     'Sampler',
     'DPMSolverPP2MSampler',
     'sample',
@@ -86,16 +85,6 @@ def convert_model_output(
         out (Tensor): Model prediction in selected domain.
     """
     raise NotImplementedError('Still in progress, may not be useful as first intended.')
-
-
-def extract(vals: Tensor, t: Tensor, x_dims: int) -> Tensor:
-    """
-    Extracts the appropriate `vals_t` value for a batch of indices, for
-    a generic signal (e.g., images, latent vectors, video, etc.).
-    """
-    b, *_ = t.shape
-    out = vals.gather(-1, t)
-    return out.reshape(b, *((1,) * (x_dims - 1)))
 
 
 class Sampler(ABC, nn.Module):
