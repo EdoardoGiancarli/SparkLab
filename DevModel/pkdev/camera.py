@@ -487,6 +487,8 @@ class CodedMaskCamera:
     upscale_y: int = 1
     hide_bulk_els_x: int | float = 0.0
     hide_bulk_els_y: int | float = 0.0
+    crop_bulk_els_x: int | float = 0.0
+    crop_bulk_els_y: int | float = 0.0
     device: str | torch.device = 'cpu'
 
     def to(self, device: str | torch.device) -> "CodedMaskCamera":
@@ -531,29 +533,6 @@ class CodedMaskCamera:
         n, m = self.shape_detector
         o, p = self.shape_mask
         return n + o - 1, m + p - 1
-    
-    def _mask_detector_artefacts(self, bulk: Tensor) -> Tensor:
-        """
-        Builds a mask for the detector plane edges, accounting for possible
-        artefacts emerging from the reconstruction algorithm used to fit a
-        detected photon position.\\
-        Input `hide_bulk_els_x` and `hide_bulk_els_y` are expressed in [mm] and
-        represent the physical size of the mask on top of the detector plane
-        surface along the fine and coarse directions, starting from the boundaries.
-        """
-        if not any((self.hide_bulk_els_x, self.hide_bulk_els_y)):
-            return torch.ones_like(bulk)
-        print(f'UserInfo: Using bulk mask of [{self.hide_bulk_els_x} x {self.hide_bulk_els_y}] mm.')
-        active_elements = (bulk > 0).to(dtype=bulk.dtype)
-        npx_to_hide_x = int(self.hide_bulk_els_x * self.upscale_f.x / self.specs.mask_deltax)
-        edges_cover_x = (
-            (_shift(active_elements, 0, -npx_to_hide_x) > 0) & (_shift(active_elements, 0, npx_to_hide_x) > 0)
-        )
-        npx_to_hide_y = int(self.hide_bulk_els_y * self.upscale_f.y / self.specs.mask_deltay)
-        edges_cover_y = (
-            (_shift(active_elements, -npx_to_hide_y, 0) > 0) & (_shift(active_elements, npx_to_hide_y , 0) > 0)
-        )
-        return active_elements * edges_cover_x * edges_cover_y
 
     def _bins_mask(
         self,
@@ -570,6 +549,22 @@ class CodedMaskCamera:
     def bins_mask(self) -> BinsRectangular:
         """Binning structure for the mask pattern."""
         return self._bins_mask(self.upscale_f)
+
+    def _extract_bin_detector_edges(self, upscale_f: UpscaleFactor) -> tuple[int, int, int, int]:
+        """
+        Returns edge idxs for detector binning along fine/coarse dirs, accounting for els
+        cropping. Input `crop_bulk_els_x` and `crop_bulk_els_y` are expressed in [mm].
+        """
+        bins = self._bins_mask(upscale_f)
+        det_minx, det_maxx = (
+            self.specs.detector_minx + self.crop_bulk_els_x, self.specs.detector_maxx - self.crop_bulk_els_x,
+        )
+        det_miny, det_maxy = (
+            self.specs.detector_miny + self.crop_bulk_els_y, self.specs.detector_maxy - self.crop_bulk_els_y,
+        )
+        xmin, xmax = _bisect_interval(bins.x, det_minx, det_maxx)
+        ymin, ymax = _bisect_interval(bins.y, det_miny, det_maxy)
+        return xmin, xmax, ymin, ymax
 
     def _bins_detector(self, upscale_f: UpscaleFactor) -> BinsRectangular:
         """
@@ -588,10 +583,8 @@ class CodedMaskCamera:
                 │               │
            detector_min   detector_max
         """
-        bins = self._bins_mask(upscale_f)
-        jmin, jmax = _bisect_interval(bins.x, self.specs.detector_minx, self.specs.detector_maxx)
-        imin, imax = _bisect_interval(bins.y, self.specs.detector_miny, self.specs.detector_maxy)
-        return BinsRectangular(self.bins_mask.x[jmin : jmax + 1], self.bins_mask.y[imin : imax + 1])
+        xmin, xmax, ymin, ymax = self._extract_bin_detector_edges(upscale_f)
+        return BinsRectangular(self.bins_mask.x[xmin : xmax + 1], self.bins_mask.y[ymin : ymax + 1])
 
     @cached_property
     def bins_detector(self) -> BinsRectangular:
@@ -651,6 +644,29 @@ class CodedMaskCamera:
         decoder = _upscale(decoder, *self.upscale_f)
         return decoder.to(self.device)
 
+    def _hide_bulk_els(self, bulk: Tensor) -> Tensor:
+        """
+        Builds a mask for the detector plane edges, accounting for possible
+        artefacts emerging from the reconstruction algorithm used to fit a
+        detected photon position.
+        Input `hide_bulk_els_x` and `hide_bulk_els_y` are expressed in [mm] and
+        represent the physical size of the mask on top of the detector plane
+        surface along the fine and coarse directions, starting from the boundaries.
+        """
+        if not any((self.hide_bulk_els_x, self.hide_bulk_els_y)):
+            return torch.ones_like(bulk)
+        print(f'UserInfo: Using bulk mask of [{self.hide_bulk_els_x} x {self.hide_bulk_els_y}] mm.')
+        active_elements = (bulk > 0).to(dtype=bulk.dtype)
+        npx_to_hide_x = int(self.hide_bulk_els_x * self.upscale_f.x / self.specs.mask_deltax)
+        edges_cover_x = (
+            (_shift(active_elements, 0, -npx_to_hide_x) > 0) & (_shift(active_elements, 0, npx_to_hide_x) > 0)
+        )
+        npx_to_hide_y = int(self.hide_bulk_els_y * self.upscale_f.y / self.specs.mask_deltay)
+        edges_cover_y = (
+            (_shift(active_elements, -npx_to_hide_y, 0) > 0) & (_shift(active_elements, npx_to_hide_y , 0) > 0)
+        )
+        return active_elements * edges_cover_x * edges_cover_y
+
     @cached_property
     def bulk(self) -> Tensor:
         """
@@ -658,15 +674,13 @@ class CodedMaskCamera:
         """
         bulk = torch.from_numpy(self.get_bulk())
         bulk[~torch.isclose(bulk, torch.zeros_like(bulk))] = 1
-        bins = self._bins_mask(self.upscale_f)
-        xmin, xmax = _bisect_interval(bins.x, self.specs.detector_minx, self.specs.detector_maxx)
-        ymin, ymax = _bisect_interval(bins.y, self.specs.detector_miny, self.specs.detector_maxy)
+        xmin, xmax, ymin, ymax = self._extract_bin_detector_edges(self.upscale_f)
         # why `xmin: xmax` rather than `xmin: xmax + 1`?
         # `bins.x[xmin:xmax + 1]` is the smallest subarray of `bins.x` spanning `det_minx` and `det_maxx`
         # the bin edges number of the subarray is `xmax - xmin + 1`.
         # the number of matrix elements in the subarray is `xmax - xmin + 1 - 1 == xmax - xmin`
         upscaled = _upscale(bulk, *self.upscale_f)[ymin:ymax, xmin:xmax]
-        bulk_cover = self._mask_detector_artefacts(upscaled)
+        bulk_cover = self._hide_bulk_els(upscaled)
         return (upscaled * bulk_cover).to(self.device)
 
     @cached_property
@@ -781,10 +795,6 @@ def decode_batch(camera: CodedMaskCamera, detector: Tensor) -> Tensor:
     )
     cc = _correlate(dec, detector, mode='full', method='fft')
     sum_det, sum_bulk = detector.sum(dim=(-2, -1), keepdim=True), camera.bulk.sum()
-
-    # NOTE: temp add for pipeline tests
-    bal = F.interpolate(bal, size=cc.shape[-2:])
-
     cc_bal = cc - bal * sum_det / sum_bulk
     return cc_bal
 

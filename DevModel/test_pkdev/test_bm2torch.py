@@ -270,10 +270,10 @@ class TestCMC(TestCase):
         return
 
     def test_bulk_artefact_mask(self):
-        """Tests the `_mask_detector_artefacts` func."""
+        """Tests the `_hide_bulk_els` func."""
         wfm = codedmask(maskpath, 1, 1, hide_bulk_els_x=0.5, hide_bulk_els_y=1.0)
-        # with a mask [0.5 x 1.0] mm along the (fine, coarse) axes we are going to
-        # mask 2 rows/cols of elements along both directions (@ upx=1, upy=1)
+        # with a mask [0.5 x 1.0] mm along the (fine, coarse) axes we are going to hide
+        # two rows/cols of elements along both directions (top + bottom, @ upx=1, upy=1)
         mock_bulk = torch.ones((10, 10), dtype=torch.float32)
         expected = torch.tensor(
             [
@@ -290,8 +290,41 @@ class TestCMC(TestCase):
             ],
             dtype=mock_bulk.dtype,
         )
-        masked_mock_bulk = wfm._mask_detector_artefacts(mock_bulk)
+        masked_mock_bulk = wfm._hide_bulk_els(mock_bulk)
         assert_tensor_allclose(masked_mock_bulk - expected)
+        return
+
+    def test_bins_detector(self):
+        """Tests detector binning extraction from mask."""
+        wfm = codedmask(maskpath, 5, 3)
+        self.assertEqual(wfm.shape_detector, wfm.bulk.shape)
+        return
+
+    def test_bins_detector_crop(self):
+        """Tests detector binning els cropping logic (bins + bulk/sky/balancing arrays)."""
+        wfm = codedmask(maskpath, 1, 1)
+        wfm_crp = codedmask(maskpath, 1, 1, crop_bulk_els_x=0.5, crop_bulk_els_y=1.0)
+        # with a crop [0.5 x 1.0] mm along the (fine, coarse) axes we are going to crop
+        # two rows/cols of elements along both directions (top + bottom, @ upx=1, upy=1)
+        #   --> detector shape must lose 4 rows/cols
+        n, m = wfm.shape_detector
+        self.assertEqual(wfm_crp.shape_detector, (n - 4, m - 4))
+        self.assertEqual(wfm_crp.shape_detector, wfm_crp.bulk.shape)
+        n, m = wfm.shape_sky
+        self.assertEqual(wfm_crp.shape_sky, (n - 4, m - 4))
+        self.assertEqual(wfm_crp.shape_sky, wfm_crp.balancing.shape)
+
+        wfm = codedmask(maskpath, 5, 2)
+        wfm_crp = codedmask(maskpath, 5, 2, crop_bulk_els_x=0.5, crop_bulk_els_y=1.0)
+        # with a crop [0.5 x 1.0] mm along the (fine, coarse) axes we are going to crop
+        # 4 rows, 10 cols of elements along both directions (top + bottom, @ upx=5, upy=2)
+        #   --> detector shape must lose 8 rows and 20 cols
+        n, m = wfm.shape_detector
+        self.assertEqual(wfm_crp.shape_detector, (n - 8, m - 20))
+        self.assertEqual(wfm_crp.shape_detector, wfm_crp.bulk.shape)
+        n, m = wfm.shape_sky
+        self.assertEqual(wfm_crp.shape_sky, (n - 8, m - 20))
+        self.assertEqual(wfm_crp.shape_sky, wfm_crp.balancing.shape)
         return
 
     def test_balancing(self):

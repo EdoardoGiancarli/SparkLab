@@ -255,11 +255,6 @@ def mask_sdd_zero_response_area(camera: CodedMaskCamera, detector: Tensor) -> Te
     """Corrects given detector image for instrumental detector plane zero-response area."""
     sdd_active_area = (camera.bulk > 0)
     sdd_active_area = sdd_active_area if detector.ndim == 2 else sdd_active_area[None, None, ...]
-
-    # NOTE: temp add for pipeline tests
-    if not sdd_active_area.shape[-2:] == detector.shape[-2:]:
-        sdd_active_area = F.interpolate(sdd_active_area.to(detector.dtype), size=detector.shape[-2:])
-    
     return detector * sdd_active_area
 
 
