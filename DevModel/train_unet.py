@@ -83,6 +83,22 @@ def parse_args() -> argparse.Namespace:
         "--wfm_upcoarse", type=int, default=1,
         help="Upsampling factor for digital binning structure along the camera COARSE axis (default: %(default)s).",
     )
+    mask_grp.add_argument(
+        "--wfm_hide_bulk_els_fine", type=float, default=0.0,
+        help="Detector binning elements to hide along the camera FINE axis, in [mm] (default: %(default)s).",
+    )
+    mask_grp.add_argument(
+        "--wfm_hide_bulk_els_coarse", type=float, default=0.0,
+        help="Detector binning elements to hide along the camera COARSE axis, in [mm] (default: %(default)s).",
+    )
+    mask_grp.add_argument(
+        "--wfm_crop_bulk_els_fine", type=float, default=0.0,
+        help="Detector binning elements to crop along the camera FINE axis, in [mm] (default: %(default)s).",
+    )
+    mask_grp.add_argument(
+        "--wfm_crop_bulk_els_coarse", type=float, default=0.0,
+        help="Detector binning elements to crop along the camera COARSE axis, in [mm] (default: %(default)s).",
+    )    
 
     wnb_grp = parser.add_argument_group("WnB Logging")                       #%%%%%%%%%%%%%%%%%%%%%%%%%#
     wnb_grp.add_argument("--project", type=str, default='Src-Joint-Diffusion', help="WnB project name (default: %(default)s).")
@@ -289,7 +305,13 @@ def train():
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
 
     # define coded-mask camera obj
-    cmc_factory = dict(device=device)
+    cmc_factory = dict(
+        hide_bulk_els_x=args.wfm_hide_bulk_els_fine,
+        hide_bulk_els_y=args.wfm_hide_bulk_els_coarse,
+        crop_bulk_els_x=args.wfm_crop_bulk_els_fine,
+        crop_bulk_els_y=args.wfm_crop_bulk_els_coarse,
+        device=device,
+    )
     wfm = codedmask(
         mask_filepath=dirpaths.camera_path / args.mask_pattern,
         upscale_x=args.wfm_upfine,
