@@ -10,8 +10,9 @@ from typing import Any, NamedTuple, Optional
 import json
 
 import torch
-from torch.utils.data import DataLoader
 import torch.optim as opt
+from torch.utils.data import DataLoader
+from torch.types import Tensor
 import wandb
 
 import spark as pk
@@ -58,10 +59,10 @@ def parse_args() -> argparse.Namespace:
     data_grp.add_argument("--batch_size", type=int, default=32, help="Batch size for training and validation (default: %(default)s).")
     data_grp.add_argument("--valid_size", type=float, default=0.2, help="Fraction of data to use for validation (default: %(default)s).")
     data_grp.add_argument("--datasetID", type=str, default='srcIROS_jointdiffusion.pt', help="Dataset ID (default: %(default)s).")
-    data_grp.add_argument(
-        "--reshape_sgs_to", type=int, nargs=2, default=None, help="Shadowgrams reshaping dims (`[H, W]`) (default: %(default)s)."
-    )
-    data_grp.add_argument("--reshape_mode", type=str, default='nearest', help="Shadowgrams interpolation mode (default: %(default)s).")
+    # data_grp.add_argument(
+    #     "--reshape_sgs_to", type=int, nargs=2, default=None, help="Shadowgrams reshaping dims (`[H, W]`) (default: %(default)s)."
+    # )
+    # data_grp.add_argument("--reshape_mode", type=str, default='nearest', help="Shadowgrams interpolation mode (default: %(default)s).")
 
     diff_grp = parser.add_argument_group("Diffusion Noise Scheduler")        #%%%%%%%%%%%%%%%%%%%%%%%%%#
     diff_grp.add_argument("--beta_start", type=float, default=1e-4, help="Noise schedule start value (default: %(default)s).")
@@ -320,14 +321,29 @@ def train():
     )
 
     # config dataset + dataloaders
+    def adapt_sgshape_to_crp(sg: Tensor) -> Tensor:
+        """Reshapes sgs in dataset to accomodate cropped els from camera bulk."""
+        if any((wfm.crop_bulk_els_x, wfm.crop_bulk_els_y)):
+            wfm_base = codedmask(
+                mask_filepath=dirpaths.camera_path / args.mask_pattern,
+                upscale_x=args.wfm_upfine,
+                upscale_y=args.wfm_upcoarse,
+            )
+            offs = (
+                int(wfm.crop_bulk_els_y * wfm.upscale_f.y / wfm.specs.mask_deltay),
+                int(wfm.crop_bulk_els_x * wfm.upscale_f.x / wfm.specs.mask_deltax),
+            )
+            rows, cols = map(lambda s, off: slice(off, s - off) if off else None, wfm_base.shape_detector, offs)
+            sg = sg[rows, cols]
+        return sg
+    
     ds_processed = dirpaths.dataset_path / f'processed/{args.datasetID}'
     if Path(ds_processed).is_file():
         dataset = pk.load_dataset(ds_processed)
     else:
         dataset = get_dataset(
             dirpath=dirpaths.dataset_path / 'raw',
-            reshape_sgs_to=tuple(args.reshape_sgs_to),
-            reshape_mode=args.reshape_mode,
+            reshape_sgs_to=adapt_sgshape_to_crp,
         )
         pk.save_dataset(dataset, ds_processed)
 
