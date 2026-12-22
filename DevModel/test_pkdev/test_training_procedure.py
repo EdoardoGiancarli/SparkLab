@@ -34,7 +34,15 @@ class TestTraining(TestCase):
     """
     def setUp(self):
         self.wfm = codedmask(maskpath, 5, 2)
-        self.wfm_epoch = codedmask(maskpath, 1, 1)
+
+        # config data + crop bulk els to match mock sg shape: 64.0 (57.0) mm along fine (coarse) ax
+        self.batch_size = 8
+        self.mock_sg_shape = (80, 120)
+        self.mock_psf_shape = (10 * 2 + 1, 4 * 2 + 1)
+        self.wfm_epoch = codedmask(
+            maskpath, 1, 1, crop_bulk_els_x=64.0, crop_bulk_els_y=57.0,
+        )
+        self.assertEqual(self.wfm_epoch.shape_detector, self.mock_sg_shape)
 
     def test_sdd_response_area_correction(self):
         """Tests the `mask_sdd_zero_response_area` func."""
@@ -64,22 +72,17 @@ class TestTraining(TestCase):
             print('\n[INFO] cuda not available, skipped `test_run_train_epoch_no_pinn()` in TestTraining.\n')
             return
 
-        # config data
-        batch_size = 8
-        mock_sg_shape = (80, 120)
-        mock_psf_shape = (10 * 2 + 1, 4 * 2 + 1)
-
         sg_batch, sg_pars_batch = (
-            torch.randn((2 * batch_size, 1, *mock_sg_shape)),
-            (2 * torch.rand((2 * batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.x[-10],
+            torch.randn((2 * self.batch_size, 1, *self.mock_sg_shape)),
+            (2 * torch.rand((2 * self.batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.x[-10],
         )
         psf_batch, ext_pars_batch = (
-            torch.randn((2 * batch_size, 1, *mock_psf_shape)),
-            (2 * torch.rand((2 * batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.x[-10],
+            torch.randn((2 * self.batch_size, 1, *self.mock_psf_shape)),
+            (2 * torch.rand((2 * self.batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.x[-10],
         )
         # define datasets
         ds = SrcDiffusionDataset(sg_batch, sg_pars_batch, psf_batch, ext_pars_batch)
-        train_dl, valid_dl = get_dataloaders(ds, batch_size, 0.2)
+        train_dl, valid_dl = get_dataloaders(ds, self.batch_size, 0.2)
         # noise scheduler + define model & training params
         scheduler = NoiseScheduler(10)
         betas = scheduler.cosine()
@@ -113,24 +116,19 @@ class TestTraining(TestCase):
             print('\n[INFO] cuda not available, skipped `test_run_train_epoch_w_pinn()` in TestTraining.\n')
             return
 
-        # config data
-        batch_size = 8
-        mock_sg_shape = (80, 120)
-        mock_psf_shape = (10 * 2 + 1, 4 * 2 + 1)
-
         l = len(self.wfm_epoch.bins_sky.y)  # NOTE: need narrower FoV to account for SPSF cropping
         sg_batch, sg_pars_batch = (
-            torch.randn((2 * batch_size, 1, *mock_sg_shape)),
-            (2 * torch.rand((2 * batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.y[l // 2 + 10],
+            torch.randn((2 * self.batch_size, 1, *self.mock_sg_shape)),
+            (2 * torch.rand((2 * self.batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.y[l // 2 + 10],
         )
         psf_batch, ext_pars_batch = (
-            torch.randn((2 * batch_size, 1, *mock_psf_shape)),
-            (2 * torch.rand((2 * batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.y[l // 2 + 10],
+            torch.randn((2 * self.batch_size, 1, *self.mock_psf_shape)),
+            (2 * torch.rand((2 * self.batch_size, 3)) - 1) * self.wfm_epoch.bins_sky.y[l // 2 + 10],
         )
 
         # define datasets
         ds = SrcDiffusionDataset(sg_batch, sg_pars_batch, psf_batch, ext_pars_batch)
-        train_dl, valid_dl = get_dataloaders(ds, batch_size, 0.2)
+        train_dl, valid_dl = get_dataloaders(ds, self.batch_size, 0.2)
         # noise scheduler + define model & training params
         scheduler = NoiseScheduler(10)
         betas = scheduler.cosine()
