@@ -21,7 +21,7 @@ log_end_msg() {
 # --- PATHS
 SCRIPT_PATH="/home/egiancarli/lem-x/SoftwareDev/SparkLab/DevModel/train_unet.py"
 DOCS_ROOT="/home/egiancarli/lem-x/docs"
-RCLONE_ROOT="inaf_gdrive:Docs"
+RCLONE_ROOT="inaf_gdrive:Docs/iros-jd-diffusion"
 # --- FILES
 WNB_KEY="${DOCS_ROOT}/wandb_api.json"
 MASK_PATTERN="mask_050_1040x17_20260129_ELXDIM_250um.fits"
@@ -65,7 +65,8 @@ LOGFILE="${DOCS_ROOT}/${RUN_ID}.txt"
 
 } 2>&1 | tee "${LOGFILE}"
 
-rclone copy "$LOGFILE" "${RCLONE_ROOT}/" && rm "$LOGFILE"
+rclone copy "$LOGFILE" "${RCLONE_ROOT}/${RUN_ID}/" && rm "$LOGFILE"
+rclone copy "/home/egiancarli/lem-x/IROS_Diffusion/ModelCheckpoints/" "${RCLONE_ROOT}/${RUN_ID}/chkpnts/"
 
 
 # --- WITH PINN TERM --- #
@@ -99,7 +100,8 @@ LOGFILE="${DOCS_ROOT}/${RUN_ID}.txt"
 
 } 2>&1 | tee "${LOGFILE}"
 
-rclone copy "$LOGFILE" "${RCLONE_ROOT}/" && rm "$LOGFILE"
+rclone copy "$LOGFILE" "${RCLONE_ROOT}/${RUN_ID}/" && rm "$LOGFILE"
+rclone copy "/home/egiancarli/lem-x/IROS_Diffusion/ModelCheckpoints/" "${RCLONE_ROOT}/${RUN_ID}/chkpnts/"
 
 
 # end
