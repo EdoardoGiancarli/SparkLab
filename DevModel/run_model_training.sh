@@ -66,8 +66,8 @@ LOGFILE="${DOCS_ROOT}/${RUN_ID}.txt"
 } 2>&1 | tee "${LOGFILE}"
 
 rclone copy "$LOGFILE" "${RCLONE_ROOT}/${RUN_ID}/" && rm "$LOGFILE"
-rclone copy "/home/egiancarli/lem-x/IROS_Diffusion/ModelCheckpoints/" "${RCLONE_ROOT}/${RUN_ID}/chkpnts/"
-rclone copy "./wandb/" "${RCLONE_ROOT}/${RUN_ID}/wandb/"
+rclone copy "/home/egiancarli/lem-x/IROS_Diffusion/ModelChkPoints/" "${RCLONE_ROOT}/chkpnts/"
+rclone copy "./wandb/" "${RCLONE_ROOT}/wandb/"
 
 
 # --- WITH PINN TERM --- #
@@ -102,8 +102,8 @@ LOGFILE="${DOCS_ROOT}/${RUN_ID}.txt"
 } 2>&1 | tee "${LOGFILE}"
 
 rclone copy "$LOGFILE" "${RCLONE_ROOT}/${RUN_ID}/" && rm "$LOGFILE"
-rclone copy "/home/egiancarli/lem-x/IROS_Diffusion/ModelCheckpoints/" "${RCLONE_ROOT}/${RUN_ID}/chkpnts/"
-rclone copy "./wandb/" "${RCLONE_ROOT}/${RUN_ID}/wandb/"
+rclone copy "/home/egiancarli/lem-x/IROS_Diffusion/ModelChkPoints/" "${RCLONE_ROOT}/chkpnts/"
+rclone copy "./wandb/" "${RCLONE_ROOT}/wandb/"
 
 
 # end

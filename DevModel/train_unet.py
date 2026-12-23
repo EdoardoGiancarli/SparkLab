@@ -289,7 +289,7 @@ def run_w_wnb(
             if ckpnt_manager is not None:
                 ckpnt_manager.save_checkpoint(
                     state_dict=params.model.state_dict(),
-                    name='model_checkpnt-last_updated.pt',
+                    name=f'run-{runID}_model_checkpnt-last_updated.pt',
                     info={'runID': runID},
                 )
             raise
@@ -324,17 +324,26 @@ def train():
     def adapt_sgshape_to_crp(sg: Tensor) -> Tensor:
         """Reshapes sgs in dataset to accomodate cropped els from camera bulk."""
         if any((wfm.crop_bulk_els_x, wfm.crop_bulk_els_y)):
+            b, c, *_ = sg.shape
             wfm_base = codedmask(
                 mask_filepath=dirpaths.camera_path / args.mask_pattern,
-                upscale_x=args.wfm_upfine,
-                upscale_y=args.wfm_upcoarse,
+                upscale_x=wfm.upscale_f.x,
+                upscale_y=wfm.upscale_f.y,
             )
+            
+            b_idxs = torch.arange(b, device=sg.device).view(b, 1, 1, 1)
+            c_idxs = torch.arange(c, device=sg.device).view(1, c, 1, 1)
             offs = (
                 int(wfm.crop_bulk_els_y * wfm.upscale_f.y / wfm.specs.mask_deltay),
                 int(wfm.crop_bulk_els_x * wfm.upscale_f.x / wfm.specs.mask_deltax),
             )
-            rows, cols = map(lambda s, off: slice(off, s - off) if off else None, wfm_base.shape_detector, offs)
-            sg = sg[rows, cols]
+            rows, cols = map(
+                lambda s, off: torch.arange(off, s - off, device=sg.device),
+                wfm_base.shape_detector, offs,
+            )
+            rows, cols = torch.meshgrid(rows, cols, indexing='ij')
+            
+            sg = sg[b_idxs, c_idxs, rows, cols]
         return sg
     
     ds_processed = dirpaths.dataset_path / f'processed/{args.datasetID}'
