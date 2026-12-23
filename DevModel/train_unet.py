@@ -386,9 +386,11 @@ def train():
     tpars = config_training(**tpars_factory)
 
     # init CheckPointManager + ModelCompiler
+    chkpnt_path = dirpaths.chkpnt_path / args.project / args.runID
+    chkpnt_path.mkdir(parents=True, exist_ok=True)
     mng_factory = dict(
         log_ckpnt_every=args.log_ckpnt_every,
-        savepath=dirpaths.chkpnt_path,
+        savepath=chkpnt_path,
         log_bestmodel_every=args.log_bestmodel_every,
         patience_bestmodel=args.patience_bestmodel,
         check_training_every=args.check_training_every,
@@ -421,7 +423,7 @@ def train():
     out_model = getattr(tpars.model, '_orig_mod', tpars.model)
     pk.save_model(
         state_dict=out_model.state_dict(),
-        save_to=dirpaths.chkpnt_path / f'../unet_jointdiffusion-{args.runID}.pt',
+        save_to=chkpnt_path / 'unet_jd-final.pt',
         info={
             'loss': {
                 'train_loss': results.train_loss,
