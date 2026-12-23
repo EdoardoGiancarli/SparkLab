@@ -308,7 +308,9 @@ def train_model(
         print('[UserInfo] Model successfully compiled!')
 
     # training loop
+    runID_ = f'run-{set_default(wandb_logger.name, 'noID')}_' if exists(wandb_logger) else ''
     loop = tqdm(range(1, epochs + 1))
+
     for epoch in loop:
 
         if stop_training:
@@ -453,7 +455,7 @@ def train_model(
             noncomp_model = getattr(model, '_orig_mod', model)
 
             if execute_every(epoch, ckpnt_manager.log_ckpnt_every):
-                name = f'model_{noncomp_model.__class__.__name__}_ckpnt{ckpnt_manager.checkpointID}_E{epoch}.pt'
+                name = f'{runID_}model_{noncomp_model.__class__.__name__}_ckpnt{ckpnt_manager.checkpointID}_E{epoch}.pt'
                 info = {
                     'epoch': epoch,
                     'train_loss': avg_train_loss,
@@ -474,7 +476,7 @@ def train_model(
                     valid_loss=torch.tensor(avg_valid_loss),    
                 )
                 if save_best:
-                    name = f'bestmodel_{noncomp_model.__class__.__name__}.pt'
+                    name = f'{runID_}bestmodel_{noncomp_model.__class__.__name__}.pt'
                     info = {
                         'epoch': epoch,
                         'train_loss': avg_train_loss,
