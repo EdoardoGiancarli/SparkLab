@@ -198,7 +198,8 @@ class CheckPointManager:
         if exists(compare_fn):
             return compare_fn(train_loss, valid_loss)
 
-        p = set_default(abs(patience), self.patience_train)
+        p = set_default(patience, self.patience_train)
+        p = abs(p)
         t, v = train_loss[-p:], valid_loss[-p:]
 
         eps = set_default(tol_overfit, sigma_overfit * t.std().item())
